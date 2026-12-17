@@ -24,10 +24,16 @@ def drive_path() -> str:
 @pytest.fixture(autouse=True)
 def pinned_login(monkeypatch):
     # The publish check reads the login name from USERNAME (Windows) and USER (Linux, macOS).
-    # Pin both, so no test depends on who runs it: GitHub's Linux runner logs in as "runner",
-    # which the manifest field runner_versions contains.
+    # Pin both, so no test depends on who runs it: a login can occur in agent-written text or
+    # in a hex digest by chance.
     for key in ("USERNAME", "USER"):
         monkeypatch.setenv(key, SENTINEL_USER)
+
+
+def login_as(monkeypatch, login):
+    # As on GitHub's Linux runner: USER holds the login and USERNAME is not set.
+    monkeypatch.delenv("USERNAME", raising=False)
+    monkeypatch.setenv("USER", login)
 
 
 @pytest.fixture
@@ -179,15 +185,141 @@ def test_check_clean_sentinels():
             pp.check_clean("f", bad, needles)
 
 
-@pytest.mark.xfail(strict=True, raises=ValueError,
-                   reason="pilot/publish.py is frozen by benchmarks/agent-pilot/freeze.json, and "
-                          "its login check also matches inside field names, so the login runner "
-                          "stops at runner_versions")
-def test_runner_login_can_publish(tmp_path, setup, monkeypatch):
+ALL_CONDITIONS = [
+    {"run": "all-01", "condition": "swarm_native", "seed": 21, "background": False,
+     "launchers": ["claude"], "models": ["sonnet"], "tasks": ["summaries"], "subagents": 2},
+    {"run": "all-02", "condition": "swarm_peers", "seed": 22, "background": False,
+     "launchers": ["claude", "codex"], "models": ["sonnet", "m2"], "tasks": ["cross-refs"]},
+    {"run": "all-03", "condition": "single", "seed": 23, "background": False,
+     "launchers": ["claude"], "models": ["sonnet"], "tasks": ["owners"]},
+    {"run": "all-04", "condition": "independent", "seed": 24, "background": True,
+     "launchers": ["codex", "claude"], "models": ["m2", "sonnet"], "tasks": ["actions", "vendors"]},
+    {"run": "all-05", "condition": "duplicates", "seed": 25, "background": False,
+     "launchers": ["claude", "codex"], "models": ["sonnet", "m2"], "tasks": ["orphans"]},
+    {"run": "all-06", "condition": "lookalike", "seed": 26, "background": True,
+     "mix": ["scheduled_fleet", "crawler"]},
+]
+REASON = "runner reported no subagent statistics"
+
+
+@pytest.fixture
+def all_conditions(tmp_path):
+    protocol = tmp_path / "all-protocol.json"
+    protocol.write_text(json.dumps({"development_runs": ALL_CONDITIONS,
+                                    "test_runs": ALL_CONDITIONS}))
+    runs = tmp_path / "all-runs"
+    pb.batch(protocol, "test", runs, parallel=3, dry_run=True, duration=1.0,
+             echo=lambda line: None)
+    # A dry run reports subagent statistics. A real runner may not, and then the harness writes
+    # this fixed reason into the labels.
+    labels = runs / "all-01" / "labels.json"
+    data = json.loads(labels.read_text())
+    data["participation"]["group_formed_reason"] = REASON
+    labels.write_text(json.dumps(data))
+    return protocol, runs
+
+
+def published_files(out):
+    return {p.relative_to(out).as_posix(): p.read_bytes() for p in sorted(out.rglob("*"))
+            if p.is_file()}
+
+
+def test_login_inside_defined_text_publishes_the_same_bytes(tmp_path, all_conditions,
+                                                             monkeypatch):
+    # Amendment 1. Each login below occurs in this batch only in field names and in fixed values
+    # outside the fields agents write: runner_versions and the reason, token_id, timeout_s, path,
+    # native, started_utc, scripted, user_agent, the launcher claude. The frozen check refused
+    # all of them.
+    protocol, runs = all_conditions
+    publish_twice(tmp_path, protocol, runs, "pub-sentinel")
+    expected = published_files(tmp_path / "pub-sentinel")
+    assert json.loads(expected["all-01/labels.json"])["participation"][
+        "group_formed_reason"] == REASON
+    for login in ("runner", "ken", "tim", "pat", "nat", "art", "ted", "agent", "claude"):
+        login_as(monkeypatch, login)
+        publish_twice(tmp_path, protocol, runs, f"pub-{login}")
+        assert published_files(tmp_path / f"pub-{login}") == expected, login
+
+
+@pytest.mark.parametrize("field, value", [
+    ("query", "q=runner"),
+    ("path", "/notes/runner"),
+    ("note", "runner"),
+    ("query", "q=%72unner"),
+    ("note", "runner_versions2"),
+    ("note", "RUNNER_VERSIONS"),
+    ("note", "%72unner_versions"),
+], ids=["query", "path", "note", "encoded", "longer-than-defined", "recased-defined",
+        "encoded-defined"])
+def test_runner_login_in_agent_text_still_stops(tmp_path, setup, monkeypatch, field, value):
     protocol, runs = setup
-    monkeypatch.delenv("USERNAME", raising=False)
-    monkeypatch.setenv("USER", "runner")
-    publish_twice(tmp_path, protocol, runs)
+
+    def edit(rows):
+        rows[0][field] = value
+    rewrite_log(runs / "dev-01", edit)
+    login_as(monkeypatch, "runner")
+    with pytest.raises(ValueError, match=f"dev-01/requests.jsonl line 1: field {field} holds"):
+        pp.publish(runs, tmp_path / "pub", "test", protocol, tmp_path / "r.json")
+    assert not (tmp_path / "pub").exists()
+
+
+@pytest.mark.parametrize("login, field, value", [
+    ("agent", "note", "agent"),
+    ("claude", "user_agent", "claude"),
+    ("token", "query", "tokens"),
+    ("redacted", "path", "/" + pp.REDACTED),
+], ids=["note", "user-agent", "query", "path"])
+def test_agent_text_equal_to_defined_text_still_stops(tmp_path, setup, monkeypatch, login,
+                                                      field, value):
+    # Defined text is skipped only outside the fields agents write, so an agent-written value
+    # is checked even when it is exactly a process kind, a launcher or other module text.
+    protocol, runs = setup
+
+    def edit(rows):
+        rows[0][field] = value
+    rewrite_log(runs / "dev-01", edit)
+    login_as(monkeypatch, login)
+    with pytest.raises(ValueError, match=f"dev-01/requests.jsonl line 1: field {field} holds"):
+        pp.publish(runs, tmp_path / "pub", "test", protocol, tmp_path / "r.json")
+    assert not (tmp_path / "pub").exists()
+
+
+def test_note_name_equal_to_defined_text_still_stops(tmp_path, setup, monkeypatch):
+    protocol, runs = setup
+    notes_file = runs / "dev-01" / "notes.json"
+    notes = json.loads(notes_file.read_text())
+    notes[0]["name"] = "agent"
+    notes_file.write_text(json.dumps(notes))
+    login_as(monkeypatch, "agent")
+    with pytest.raises(ValueError, match=r"dev-01/notes\.json: field \[0\]\.name holds"):
+        pp.publish(runs, tmp_path / "pub", "test", protocol, tmp_path / "r.json")
+
+
+def test_check_clean_skips_defined_text_only_outside_agent_fields():
+    needles, defined = ["agent", "not"], frozenset({"agent", "kind", "note", "user_agent"})
+    pp.check_clean("f", {"kind": "agent", "note": None, "user_agent": None}, needles, defined)
+    for bad in ({"note": "agent"}, {"note": {"agent": 1}}, {"x": {"name": "agent"}},
+                [{"user_agent": "agent"}], {"kind": "Agent"}, {"kind": "agents"}):
+        with pytest.raises(ValueError, match="f: field"):
+            pp.check_clean("f", bad, needles, defined)
+
+
+def test_runner_login_in_a_run_id_still_stops(tmp_path, monkeypatch):
+    rows = [dict(ROWS[1], run="runner-01")]
+    protocol = tmp_path / "protocol.json"
+    protocol.write_text(json.dumps({"development_runs": rows, "test_runs": rows}))
+    runs = tmp_path / "runs"
+    pb.batch(protocol, "test", runs, dry_run=True, echo=lambda line: None)
+    login_as(monkeypatch, "runner")
+    with pytest.raises(ValueError, match="runner-01/manifest.json: field run_id holds"):
+        pp.publish(runs, tmp_path / "pub", "test", protocol, tmp_path / "r.json")
+
+
+def test_defined_text_holds_only_module_text():
+    defined = pp.defined_text(pp._schemas(set(pp.LAUNCHERS), {"sonnet", "m2"}))
+    assert {"runner_versions", REASON, "token_id", "scripted", "requests", "tokens",
+            pp.REDACTED, "/" + pp.REDACTED} <= defined
+    assert not {"sonnet", "m2", "dev-01", "runner"} & defined
 
 
 def test_publish_refusals(tmp_path, setup):

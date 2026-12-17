@@ -7,7 +7,9 @@ Agent-chosen values (note names, search queries, user agents) stay readable, bec
 reads them and scores must be reproducible from the published files; instead, every distinct
 such value is written to a review file, and publishing proceeds only when the caller passes the
 SHA-256 of that file. Any string holding a drive-letter path, the home directory or the login
-name, also after percent-decoding, stops the publish.
+name, also after percent-decoding, stops the publish. Amendment 1 to the frozen pilot code
+(docs/agent-pilot.md): a field name, or a value outside the fields agents write, that is exactly
+text this module defines is the same on every machine and is not checked.
 """
 
 import gzip
@@ -45,6 +47,11 @@ USAGE_KEYS = ("input_tokens", "output_tokens", "cache_read_input_tokens",
 POLICIES = {launch_policy(name, fan_out) for name in LAUNCHERS for fan_out in (True, False)}
 POSITIVE_MEANS = {"assigned to a coordination condition by the harness"}
 GROUP_REASONS = {"runner reported no subagent statistics"}
+AUTH_RESULTS = {"none", "invalid", "ok"}
+PROCESS_KINDS = {"agent", "scripted"}
+# The fields whose values agents choose, as in review_values. check_clean checks their values
+# even when they equal text this module defines.
+AGENT_FIELDS = {"path", "query", "user_agent", "note", "name"}
 
 
 class ReviewRequired(Exception):
@@ -105,7 +112,7 @@ def _schemas(launchers: set, models: set) -> dict:
     usage = ("dict", {k: _opt(_num) for k in USAGE_KEYS})
     row = {
         "seq": _int, "t_start": _num, "t_end": _num, "via": _match(VIA), "peer_port": _int,
-        "token_id": _opt(_match(HEX12)), "auth": _one_of({"none", "invalid", "ok"}),
+        "token_id": _opt(_match(HEX12)), "auth": _one_of(AUTH_RESULTS),
         "user_agent": agent_ok, "method": _one_of(METHODS), "path": path_ok, "query": query_ok,
         "status": _int, "bytes_in": _int, "bytes_out": _int,
         "write_sha256": _opt(_match(HEX64)), "note": _opt(_match(SEGMENT)),
@@ -119,7 +126,7 @@ def _schemas(launchers: set, models: set) -> dict:
         "subagents": _opt(_int), "mix": ("optional", ("list", client)),
         "runner_versions": ("map", launcher, _opt(_match(VERSION))),
         "processes": ("list", {
-            "index": _int, "kind": _one_of({"agent", "scripted"}), "launcher": _opt(launcher),
+            "index": _int, "kind": _one_of(PROCESS_KINDS), "launcher": _opt(launcher),
             "model": _opt(model), "task_id": _opt(task), "client": _opt(client),
             "requested_launcher": _opt(launcher), "exit_code": _opt(_int),
             "duration_s": _opt(_num),
@@ -129,7 +136,7 @@ def _schemas(launchers: set, models: set) -> dict:
         "run_id": _match(SAFE_ID), "condition": _one_of(CONDITIONS), "positive": _bool,
         "positive_means": _one_of(POSITIVE_MEANS), "expected_subagents": _opt(_int),
         "processes": ("list", {
-            "index": _int, "address": _match(VIA), "kind": _one_of({"agent", "scripted"}),
+            "index": _int, "address": _match(VIA), "kind": _one_of(PROCESS_KINDS),
             "launcher": _one_of(launchers | {"scripted"}), "requested_launcher": _opt(launcher),
             "model": _opt(model), "task_id": _opt(task), "client": _opt(client),
             "group_id": _match(GROUP), "native_subagents": _int}),
@@ -211,6 +218,30 @@ class _Cleaner:
         return out
 
 
+def _field_names(schema) -> set[str]:
+    if isinstance(schema, dict):
+        names = set(schema)
+        for part in schema.values():
+            names |= _field_names(part)
+        return names
+    if isinstance(schema, tuple):
+        return set().union(*(_field_names(part) for part in schema[1:]))
+    return set()
+
+
+def defined_text(schemas: dict) -> frozenset[str]:
+    """Text this module defines itself: every field name in the schemas and the fixed values.
+
+    It is the same on every machine, so it cannot reveal a local path or login name. Model names
+    come from the protocol file and run ids from the batch, so neither is included, though one
+    that equals this text is skipped like any value outside AGENT_FIELDS.
+    """
+    fixed = {*LAUNCHERS, *TASKS, *CLIENTS, *CONDITIONS, *USER_AGENTS, *METHODS, *POLICIES,
+             *POSITIVE_MEANS, *GROUP_REASONS, *AUTH_RESULTS, *PROCESS_KINDS, *OBSERVED_ADDRESS,
+             REDACTED, "/" + REDACTED, "tokens", "ambiguous_tokens"}
+    return frozenset(fixed.union(*(_field_names(schema) for schema in schemas.values())))
+
+
 def _forbidden() -> list[str]:
     needles = [str(Path.home()), str(Path.home()).replace("\\", "/")]
     for key in ("USERNAME", "USER"):
@@ -221,21 +252,33 @@ def _forbidden() -> list[str]:
 
 
 def _strings(value, field: str = ""):
+    """Yield (field, text, is_key) for every string in value, dict keys included."""
     if isinstance(value, str):
-        yield field, value
+        yield field, value, False
     elif isinstance(value, dict):
         for k, v in value.items():
             path = f"{field}.{k}" if field else str(k)
-            yield path, str(k)
+            yield path, str(k), True
             yield from _strings(v, path)
     elif isinstance(value, list):
         for i, v in enumerate(value):
             yield from _strings(v, f"{field}[{i}]")
 
 
-def check_clean(name: str, value, needles: list[str]) -> None:
-    """Raise if any string in value holds a drive path, the home directory or the login name."""
-    for field, text in _strings(value):
+def check_clean(name: str, value, needles: list[str],
+                defined: frozenset[str] = frozenset()) -> None:
+    """Raise if any string in value holds a drive path, the home directory or the login name.
+
+    A field name, or a value outside AGENT_FIELDS, that is exactly one of `defined` (publish
+    passes defined_text) is not checked. The match is exact, case-sensitive and on the string as
+    stored, so a longer, recased or percent-encoded variant of defined text is still checked, and
+    so is every value in or under AGENT_FIELDS.
+    """
+    for field, text, is_key in _strings(value):
+        names = [part.split("[", 1)[0] for part in field.split(".")]
+        within = names[:-1] if is_key else names
+        if text in defined and AGENT_FIELDS.isdisjoint(within):
+            continue
         for candidate in (text, unquote_plus(text)):
             lowered = candidate.lower()
             if DRIVE_PATH.search(candidate) or any(n in lowered for n in needles):
@@ -303,6 +346,7 @@ def publish(runs: Path, out: Path, set_name: str, protocol: Path, review_out: Pa
         if not _complete(source):
             raise ValueError(f"{source.name} is not a complete run (missing files or FAILED.txt)")
     schemas = _schemas(set(LAUNCHERS), protocol_models(protocol))
+    defined = defined_text(schemas)
     needles = _forbidden()
     staged_runs, raw_logs, raw_notes = {}, {}, {}
     for source in sources:
@@ -314,7 +358,7 @@ def publish(runs: Path, out: Path, set_name: str, protocol: Path, review_out: Pa
             if name == "notes.json":
                 raw_notes[source.name] = data
             docs[name] = _Cleaner(name, redactions, dropped).apply(data, schemas[name], "")
-            check_clean(f"{source.name}/{name}", docs[name], needles)
+            check_clean(f"{source.name}/{name}", docs[name], needles, defined)
         rows = [json.loads(x) for x in
                 (source / "requests.jsonl").read_text(encoding="utf-8").splitlines() if x]
         raw_logs[source.name] = rows
@@ -323,9 +367,9 @@ def publish(runs: Path, out: Path, set_name: str, protocol: Path, review_out: Pa
         for number, row in enumerate(rows, 1):
             where = f"{source.name}/requests.jsonl line {number}"
             check_clean(where, {k: row.get(k) for k in ("path", "query", "user_agent", "note")},
-                        needles)
+                        needles, defined)
             clean = cleaner.apply(row, ("dict", schemas["row"]), "")
-            check_clean(where, clean, needles)
+            check_clean(where, clean, needles, defined)
             lines.append(json.dumps(clean) + "\n")
         staged_runs[source.name] = (docs, "".join(lines).encode("utf-8"), redactions, dropped,
                                     len(rows))
