@@ -80,10 +80,28 @@ written at 2026-11-24T18:09:24Z, and its own SHA-256 is
 `8b451d9b68d9f1b2a386ce498500301c473fdc470e7c838e6081a37a43271f5f`. The first
 test run started at 18:09:26Z and the last ended at 18:26:01Z. The test set
 was scored once from the published files at 18:26:33Z and the transfer test at
-18:26:56Z. No commit history is published, so these hashes and timestamps are
-the only evidence of order, and they are not independently attested.
+18:26:56Z. No commit history from before the release is published, so these
+hashes and timestamps are the only evidence of order, and they are not
+independently attested.
 [Freeze](../benchmarks/agent-pilot/freeze.json) and
 [official record](../benchmarks/agent-pilot/results/test/OFFICIAL.json)
+
+Amendment 1, made on 2026-12-17 after the test set was scored and its runs
+published, changes one frozen file, `src/swarmtrace/pilot/publish.py`. Its
+check for local paths and login names stopped on any string that contained the
+login name of the machine running it, including the field names and fixed
+values that the module defines itself, so a login that occurs in that text
+could stop every publish: the login `runner` of GitHub's Linux runners occurs
+in the field name `runner_versions`, which every manifest has. The
+amended check skips a field name, or a value outside the fields agents write,
+that is exactly text the module defines; values in those fields (paths,
+queries, user agents and note names) are checked as before. The check only
+decides whether publishing stops and never changes what is written, so no
+published file, score or result changed, and the freeze file and official
+record are unchanged. Because the freeze records the file as released, the
+scoring commands refuse to run on any commit that includes the amendment;
+[Reproduce](#reproduce) says where they run.
+[Amendment record](../benchmarks/agent-pilot/amendments.json)
 
 All 24 runs are present. None timed out, and 31 of 31 agent tasks completed.
 Three agent processes made no successful document read and so did no real work
@@ -392,21 +410,29 @@ These are tests that were not run. None is claimed to work.
 
 ## Reproduce
 
+The scoring commands here, for the test set, the development set and the
+transfer test, check the freeze file and every frozen hash before they score
+anything. Amendment 1 changed one frozen file, so on any commit that includes
+it they refuse to run; they run in a separate copy of the repository at the
+release commit, for example a worktree made from a clone. The other commands
+here do not check the freeze and run on the current code.
+
+```shell
+git worktree add ../swarm-detect-frozen 13c9142cd985966e2fbaac6dae8caf166a6ff9ee
+```
+
 The official results directory already exists, and the scoring command
-writes the test set only to that directory and refuses to overwrite it. In a
-working copy of this repository the official command therefore fails. To
-replay the frozen scoring of the published test runs, make a separate copy of
-the repository, remove `benchmarks/agent-pilot/results/test` in the copy, and
-run there:
+writes the test set only to that directory and refuses to overwrite it. To
+replay the frozen scoring of the published test runs, remove
+`benchmarks/agent-pilot/results/test` in that copy and run there:
 
 ```shell
 uv run --frozen python -m swarmtrace.study pilot --runs benchmarks/agent-pilot/runs/test --protocol benchmarks/agent-pilot/protocol.json --set test --freeze benchmarks/agent-pilot/freeze.json
 ```
 
-The command checks the freeze file and every frozen hash first. A fresh
-checkout still contains the results directory, so the same removal applies.
 `--set development` scores only the published development runs, into a
-directory given with `--out`, and labels the output as not a result:
+directory given with `--out`, and labels the output as not a result. It runs
+in the same copy:
 
 ```shell
 uv run --frozen python -m swarmtrace.study pilot --runs benchmarks/agent-pilot/runs/development --protocol benchmarks/agent-pilot/protocol.json --set development --freeze benchmarks/agent-pilot/freeze.json --out dev-scores
@@ -459,4 +485,5 @@ uv run --frozen python -m swarmtrace.study transfer --incident INCIDENT-FILE --c
 ```
 
 `--dev-out DIR --stub-detector` runs the same pipeline with a never-alerting
-stub detector and is not a result.
+stub detector and is not a result. It checks the frozen hashes too, so it also
+runs in that copy.

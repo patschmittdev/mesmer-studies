@@ -251,10 +251,13 @@ and [split stability](../data/split-stability.md).
 ## Agent pilot
 
 Background, caveats and what each command refuses to overwrite are in
-[agent-pilot.md](agent-pilot.md#reproduce). The test-set and transfer scorers
-write only to their fixed directories under `benchmarks/agent-pilot/results/`,
-so a replay runs in a separate copy of the repository with that directory
-removed. `batch` launches real agents.
+[agent-pilot.md](agent-pilot.md#reproduce). The scoring commands, `study pilot`
+and `study transfer`, check every frozen hash. Amendment 1 changed one frozen
+file, so they run only in a separate copy of the repository at the release
+commit `13c9142cd985966e2fbaac6dae8caf166a6ff9ee`. The test-set and transfer
+scorers write only to their fixed directories under
+`benchmarks/agent-pilot/results/`, so in that copy the matching directory is
+removed before a replay. `batch` launches real agents.
 
 ```shell
 uv run --frozen python -m swarmtrace.study pilot --runs benchmarks/agent-pilot/runs/test --protocol benchmarks/agent-pilot/protocol.json --set test --freeze benchmarks/agent-pilot/freeze.json

@@ -1,0 +1,18 @@
+{
+  "freeze_sha256": "8b451d9b68d9f1b2a386ce498500301c473fdc470e7c838e6081a37a43271f5f",
+  "amendments": [
+    {
+      "id": 1,
+      "date_utc": "2026-12-17",
+      "after": "Made after the test set was scored from its published runs at 2026-11-24T18:26:33Z.",
+      "files": {
+        "pilot/publish.py": {
+          "before_sha256": "7eb92e646b591bf403b33a3f7b2b7be9a06d47ffba621522ca856cc4224ec1fd",
+          "after_sha256": "36c7fe63d440a51d22be331aa2a66210263c88a6c3a7526b1ff4948eb189c6dd"
+        }
+      },
+      "reason": "The publish check stopped on any string that contained the login name, including field names and fixed values that publish.py defines itself, so a login such as runner (GitHub's Linux runner; runner_versions is a field name) could never publish. That text is the same on every machine, so a field name, or a value outside the fields agents write, that is exactly such text is no longer checked. Values in the fields agents write (path, query, user agent and note name) are checked as before.",
+      "effect": "The check only decides whether publishing stops and never changes what is written. No published run, score or result changed, the freeze file and the official record are unchanged, and the scoring code in swarmtrace.fleet and swarmtrace.study is unchanged."
+    }
+  ]
+}
