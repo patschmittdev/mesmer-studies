@@ -347,10 +347,13 @@ def test_raw_and_published_copies_score_identically(setup, tmp_path):
         assert (tmp_path / "a" / name).read_text() == (tmp_path / "b" / name).read_text()
 
 
-def test_real_publish_equivalence(tmp_path):
+def test_real_publish_equivalence(tmp_path, monkeypatch):
     from swarmtrace.pilot.batch import batch
     from swarmtrace.pilot.publish import ReviewRequired, publish
 
+    # publish refuses any string that contains the login name; pin it, as test_pilot_publish does.
+    for key in ("USERNAME", "USER"):
+        monkeypatch.setenv(key, "sentinel" + "-user")
     rows = [{"run": "e-01", "condition": "single", "seed": 11, "background": False,
              "launchers": ["claude"], "models": ["sonnet"], "tasks": ["owners"]},
             {"run": "e-02", "condition": "lookalike", "seed": 12, "background": False,

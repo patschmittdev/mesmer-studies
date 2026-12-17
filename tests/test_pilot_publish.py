@@ -21,6 +21,15 @@ def drive_path() -> str:
     return "X" + ":" + "\\tmp\\sentinel"
 
 
+@pytest.fixture(autouse=True)
+def pinned_login(monkeypatch):
+    # The publish check reads the login name from USERNAME (Windows) and USER (Linux, macOS).
+    # Pin both, so no test depends on who runs it: GitHub's Linux runner logs in as "runner",
+    # which the manifest field runner_versions contains.
+    for key in ("USERNAME", "USER"):
+        monkeypatch.setenv(key, SENTINEL_USER)
+
+
 @pytest.fixture
 def setup(tmp_path):
     protocol = tmp_path / "protocol.json"
@@ -142,7 +151,7 @@ def test_shapes():
     assert pp.agent_ok("docstore-client/1.0 crawler") and not pp.agent_ok("curl/8 (x)")
 
 
-def test_publish_checks_decoded_values(tmp_path, setup, monkeypatch):
+def test_publish_checks_decoded_values(tmp_path, setup):
     protocol, runs = setup
     run_dir = runs / "dev-01"
     encoded = drive_path().replace(":", "%3A").replace("\\", "%5C")
@@ -156,20 +165,29 @@ def test_publish_checks_decoded_values(tmp_path, setup, monkeypatch):
     def user(rows):
         rows[0]["path"], rows[0]["query"] = "/search", "q=" + SENTINEL_USER.upper()
     rewrite_log(run_dir, user)
-    monkeypatch.setenv("USERNAME", SENTINEL_USER)
     with pytest.raises(ValueError, match="requests.jsonl line 1: field query"):
         pp.publish(runs, tmp_path / "pub", "test", protocol, tmp_path / "r.json")
     assert not (tmp_path / "pub").exists()
 
 
-def test_check_clean_sentinels(monkeypatch):
-    monkeypatch.setenv("USERNAME", SENTINEL_USER)
+def test_check_clean_sentinels():
     needles = pp._forbidden()
     pp.check_clean("f", {"a": ["fine", 1, None]}, needles)
     for bad in ({"a": drive_path()}, {"a": [drive_path().replace("\\", "/")]},
                 {"p": [{"ua": "by " + SENTINEL_USER.upper()}]}, {"h": str(pp.Path.home())}):
         with pytest.raises(ValueError, match="f: field"):
             pp.check_clean("f", bad, needles)
+
+
+@pytest.mark.xfail(strict=True, raises=ValueError,
+                   reason="pilot/publish.py is frozen by benchmarks/agent-pilot/freeze.json, and "
+                          "its login check also matches inside field names, so the login runner "
+                          "stops at runner_versions")
+def test_runner_login_can_publish(tmp_path, setup, monkeypatch):
+    protocol, runs = setup
+    monkeypatch.delenv("USERNAME", raising=False)
+    monkeypatch.setenv("USER", "runner")
+    publish_twice(tmp_path, protocol, runs)
 
 
 def test_publish_refusals(tmp_path, setup):
