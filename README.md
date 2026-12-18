@@ -22,7 +22,7 @@ which did not meet its pre-set bar.
 
 | Question | Answer in this simulation | Source |
 | --- | --- | --- |
-| Do access logs separate a relay from teamwork? | No: AUROC 0.42 to 0.53 | [data/headline.md](data/headline.md) |
+| Do access logs separate a relay from teamwork? | No: AUROC 0.41 to 0.53 | [data/headline.md](data/headline.md) |
 | Do audit logs? | AUROC 0.92, set by the 10% sharing rate | [data/headline.md](data/headline.md) |
 | Does the number move with the sharing rate? | 1.000 at 0%, 0.76 at 30% (rule), as 1 - q/2 predicts | [data/sharing-sweep.md](data/sharing-sweep.md) |
 | Does the obvious evasion work? | For pairs and peer rings, completely | [data/evasion.md](data/evasion.md) |
