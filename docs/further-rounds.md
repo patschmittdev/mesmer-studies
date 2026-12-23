@@ -1,8 +1,8 @@
 # Further rounds
 
 The paragraphs below summarize further rounds of work, each with links to the
-full write-ups. The main result and its four follow-up experiments are in the
-[README](../README.md).
+full write-ups. The main result is in the [README](../README.md). The four
+follow-up experiments are in [follow-ups.md](follow-ups.md).
 
 ## Detector accuracy
 

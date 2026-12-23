@@ -2,7 +2,7 @@
 
 This document fixes the architecture and the contracts between parts. It is
 the specification the code was built against. The README reports what was
-measured.
+measured. Full follow-up write-ups are in [follow-ups.md](follow-ups.md).
 
 ## 1. Decisions
 
@@ -25,9 +25,11 @@ agents, a versioned trace contract, features, baseline detectors, attribution,
 online detection, and one command that regenerates every table.
 
 Built since this was first written: one evasion, a scope-based offence and a
-containment study (see `docs/design-phase3.md` and the README). Still not
+containment study (see `docs/design-phase3.md`, [follow-ups.md](follow-ups.md)
+and the README). Still not
 built, and described here only as planned work: other evasive agents,
-LLM-driven agents, and the attested-identity tier in section 8. The README states what was measured and its limits.
+LLM-driven agents, and the attested-identity tier in section 8. The README
+states what was measured. Full limits are in [limits.md](limits.md).
 
 ## 3. Threat model
 
