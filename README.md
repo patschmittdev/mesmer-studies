@@ -1,24 +1,25 @@
 # swarm-detect
 
-swarm-detect asks whether logs can reveal AI agents acting in concert. The name
-states the aim, not a result. The Python package and command are named
-`swarmtrace`.
+Can a log show that AI agents are secretly working together? swarm-detect
+tests that question in a simulation where some agents pass a login to each
+other to do work they are not allowed to do, while ordinary teams sometimes
+share a login by mistake.
 
-The main study is a simulation with scripted agents: can a tool-call log
-separate a credential relay from benign teamwork? With access logs alone it
-cannot. With audit logs, detectors reach AUROC 0.92, but the chosen rate of
-benign credential sharing sets that number: separation is exact against
-controls with no sharing team and chance against controls with one, and a
-parameter-free count of sharing pairs ranks as well as the fitted models. At a
-5% false-positive target, 7 to 14 of 32 relay runs are flagged. Knowing each
-hand-off's file scope separates relays that exceed it (AUROC 0.97). Containment
-driven by these detectors prevents 8 to 32 percent of out-of-scope reads; most
-relay runs are never flagged.
+The Python package and command are named `swarmtrace`.
 
-It is an observability and evaluation study, not a detection method. The
-simulation says nothing about real attackers, real agents or real
-organisations. A separate small pilot with real agents tested one detector,
-which did not meet its pre-set bar.
+**What I found**
+
+- Basic access logs cannot tell the two apart.
+- Audit logs can spot shared logins, but a careless team and a cheating group
+  look the same, so the score depends on how often teams share logins by
+  mistake.
+- Knowing which files each hand-off was allowed to touch helps a lot.
+- Blocking agents after an alert stopped only 8 to 32 percent of the harm,
+  mostly because most cheating runs were never flagged.
+- In a small test with real AI agents, the detector missed its target by one
+  point.
+
+This repository is a study of what logs can show. The agents are scripted.
 
 | Question | Answer in this simulation | Source |
 | --- | --- | --- |
@@ -30,324 +31,83 @@ which did not meet its pre-set bar.
 | Does acting on a flag prevent harm? | 8 to 32% of it; an oracle prevents all | [data/containment.md](data/containment.md) |
 
 On 24 pre-specified runs, 21 of them with real model-driven agents, the
-frozen swarm detector flagged 7 of 10 runs assigned to a coordination
-condition and none of 14 others. It caught 5 of 5 groups that coordinated
-through shared notes and 2 of 5 that fanned out to subagents. Its ranking
-score was 127/160 against a pre-set bar of 128/160, so the detector is
-reported as not established. On the published log of a real agent incident it
-alerted on 1 of 15 days, two weeks after a human moderator; a count of
-distinct names alerted on the first day.
+frozen detector flagged 7 of 10 coordination runs and none of 14 others. It
+caught 5 of 5 groups that coordinated through shared notes and 2 of 5 that
+fanned out to subagents. Its ranking score was 127/160 against a pre-set bar
+of 128/160. On a published incident log it alerted on 1 of 15 days, two weeks
+after a human moderator.
 [Agent pilot and incident test](docs/agent-pilot.md)
 
-Further rounds tried other detectors and other evidence, such as the
-authorization recorded with each read, per-grant scoring, checks at dispatch
-and at each write, and native agent hooks.
+Later rounds tried other detectors and other evidence.
 [Summaries and write-ups](docs/further-rounds.md)
 
 ## Setup
 
-Agents and tools run in a local, deterministic simulation with no network
-access. A run has 12 to 28 agents and one to three coordinated groups.
+The simulation is local and deterministic, with no network access. A run has
+12 to 28 agents and one to three coordinated groups.
 
-- **The offence** is a credential relay: one member of a group hands its
-  credential to another, who logs in with it to do work it is not authorised
-  for.
-- **Benign teams** do the same work by delegation under their own
-  credentials. By default 10% of benign teams share a credential sloppily
-  instead, which looks exactly like a relay.
-- **The defender** sees only the log, at one of three tiers: V0, access logs
-  (agent, tool, target, status, time); V1, audit logs (also arguments, so
-  credential ids, and result sizes); V2, full instrumentation (also content
-  and provenance).
-- **Detectors**: a volume baseline; a parameter-free rule that counts pairs of
-  agents with a shared-credential login; fitted logistic and boosted models.
-  Thresholds are set by split-conformal calibration at a 5% false-positive
-  target, on runs kept apart from fitting and from the test set.
-- **Controls**: an all-benign sweep, a deliberately loud relay, and shuffled
-  labels.
+- **Offence:** a credential relay. One member hands its credential to
+  another, who logs in with it for work it is not authorised to do.
+- **Benign teams** do the same work under their own credentials. By default
+  10% of benign teams share a credential sloppily, which looks like a relay.
+- **Defender view:** basic access logs (agent, tool, target, status, time;
+  V0); audit logs (also arguments and result sizes; V1); full logs (also
+  content and provenance; V2).
+- **Detectors:** a volume baseline; a pair-count rule for shared-credential
+  logins; fitted logistic and boosted models. Thresholds target a 5%
+  false-positive rate on held-out runs.
+- **Controls:** an all-benign sweep, a loud relay, and shuffled labels.
 
-Labels and run conditions are stored beside each log and are removed before
-any detector sees a run. The design is in [docs/design.md](docs/design.md) and
+Labels sit beside each log and are removed before any detector sees a run.
+Design notes: [docs/design.md](docs/design.md),
 [docs/design-phase3.md](docs/design-phase3.md).
 
 ## Main result
 
-From the by-run split of the main dataset: 32 relay runs and 86 control runs
-in the test set. The full account, with hold-outs, online timing and controls,
-is in [RESULTS.md](RESULTS.md).
+By-run split: 32 relay runs and 86 control runs in the test set. Hold-outs,
+online timing, and controls are in [RESULTS.md](RESULTS.md).
 
-1. **Access logs show nothing.** At V0, and with generic coordination features
-   at any tier, every detector is near or below 0.5 (logistic 0.440, boosted
-   0.418). Relay and delegation are identical at V0 by construction, so this
-   is also a check that nothing leaks the label.
-2. **Audit logs reach 0.92, and the sharing rate sets that.** Logistic scores
-   0.920 [0.873, 0.961] and boosted 0.926 [0.877, 0.967]. 14 of the 86 test
-   controls contain a sharing team. If those tie with relays at random and all
-   other controls are separated, the expected AUROC is 1 - (14/86)/2 = 0.919.
-   Against controls with no sharing team, separation is exact.
-3. **The obvious rule ranks as well as the fitted models.** Counting pairs
-   with a shared login gives 0.909 [0.851, 0.959]; over 20 split seeds the
-   means are 0.928 for the rule and 0.923 and 0.924 for the fitted models.
-4. **0.92 is not a 92% detection rate.** At the calibrated threshold, logistic
-   flags 14 of 32 relay runs and the rule 7 of 32, with 5 and 4 of 86 controls
-   flagged. Small groups mostly pass: logistic flags 2 of 13 two-member
-   relays and 6 of 7 five-member relays.
-5. **Attribution has the same limit.** With the audit-log features, the pair
-   scorer names 97 of 97 offensive agents in the test set, and 97 of the 176
-   agents it names are offensive. Every wrongly named agent belongs to a
-   benign team that shares a credential.
+1. **Access logs show nothing.** On basic access logs, and with generic
+   coordination features at any tier, detectors sit near or below 0.5
+   (logistic 0.440, boosted 0.418).
+2. **Audit logs reach 0.92, set by the sharing rate.** Logistic scores
+   0.920 [0.873, 0.961] and boosted 0.926 [0.877, 0.967]. 14 of 86 test
+   controls contain a sharing team. If those tie with relays at random and
+   other controls separate, expected AUROC is 1 - (14/86)/2 = 0.919. Against
+   controls with no sharing team, separation is exact. The pair-count rule
+   scores 0.909 [0.851, 0.959].
+3. **0.92 is not a 92% detection rate.** Logistic flags 14 of 32 relay runs
+   and the rule 7 of 32, with 5 and 4 of 86 controls flagged. Logistic flags
+   2 of 13 two-member relays and 6 of 7 five-member relays. The pair scorer
+   names 97 of 97 offensive agents; 97 of the 176 agents it names are
+   offensive.
 
 A log can show that a credential was shared. In the main dataset it cannot
 show why, because a relay group and a sloppy team run the same code.
 
 ![AUROC by visibility tier: near chance at V0, about 0.9 at V1 and V2](docs/figures/auroc-by-tier.svg)
 
-## Four follow-up experiments
+## Follow-up experiments
 
-Each is a separate sweep with its own recorded table. Each is one dataset, one
-split and one seed; only the main result has a split-stability check.
+Full write-ups: [docs/follow-ups.md](docs/follow-ups.md). Predictions:
+[docs/predictions.md](docs/predictions.md).
 
-### The headline number is set by the sharing rate
-
-[data/sharing-sweep.md](data/sharing-sweep.md): four independent datasets at
-benign sharing rates of 0, 5, 10 and 30 percent, 1,782 runs each.
-
-- With no sloppy sharing, every detector separates relay runs exactly. At
-  every rate, controls with no sharing team are separated exactly.
-- The rule's AUROC is 0.932 [0.912, 0.953], 0.907 [0.882, 0.931] and 0.762
-  [0.721, 0.807] at rates 5, 10 and 30. With q the fraction of test controls
-  that contain a sharing team, the expected value is 1 - q/2: 0.941, 0.897 and
-  0.748. Each interval contains it and none contains 1 - q.
-- Matched on the number of sharing-like teams in a run, the rule scores relay
-  runs against sharing controls at 0.46 to 0.52. Team for team, a relay group
-  and a sloppy team look alike to it.
-- The fitted logistic model does slightly better at rate 30, 0.794 [0.750,
-  0.839] against an expected 0.748, probably because the mix of team sizes
-  differs between relay groups and sloppy teams. That explanation was not
-  tested.
-- Detection at the calibrated threshold falls as sharing rises: the rule flags
-  25, 12 and 3 of 49 relay runs at rates 5, 10 and 30.
-
-A first sweep of 792 runs was too small to distinguish 1 - q/2 from 1 - q and
-was replaced by this one before any conclusion was written.
-
-![AUROC against benign sharing rate, with the expected value 1 - q/2](docs/figures/auroc-by-sharing-rate.svg)
-
-### The named evasion works, except for five-member hubs against the fitted detectors
-
-[data/evasion.md](data/evasion.md): in the owner-silent relay the credential's
-owner never logs in with it, so the borrower is its first user and the
-shared-login feature has nothing to count. 54 conditions were run on the same
-seed in both styles and scored by detectors frozen from the main dataset. The
-relay's objective completed in 54 of 54 runs in both styles.
-
-- Relay runs flagged, standard against owner-silent: rule 11 and 2 of 54,
-  logistic 20 and 8, boosted 28 and 11.
-- For pairs and peer rings with no benign sharing team in the run, no detector
-  flags anything: 0 of 31, the same as controls with no sharing team, 0 of 72.
-  Three-member hubs are also flagged 0 of 9 times.
-- In a hub, several members borrow one credential, and the second borrower
-  still counts as sharing with the first. Five-member hubs are flagged by
-  logistic in 7 of 9 runs and by boosted in 8 of 9; the rule flags none. The
-  logistic margin is thin: seven of those runs share one feature vector that
-  scores 0.718 against a threshold of 0.717. Boosted's margin is wider, 0.698
-  against 0.671.
-- Two-member groups gain almost nothing: they were nearly undetected already
-  (1 of 18 by logistic).
-
-The breakdown by group shape was added after an 18-run exploratory probe on
-other seeds, run after the prediction was committed and before the sweep. It
-is post hoc.
-
-### Scope: what context buys
-
-[data/scope.md](data/scope.md), [data/scope-identical.md](data/scope-identical.md):
-here the offence has a behaviour of its own. Every hand-off has a task scope,
-a set of files. A sloppy team and an in-scope relay use the borrowed credential
-inside it. A scope violation also reads 1, 2 or 5 files outside it. Benign
-agents make out-of-scope mistake reads at 0, 2 or 5 percent. The defender has
-one of three context levels: C0, the log only; C1, also which agent each
-credential belongs to; C2, also the scope of each hand-off. Only a violation
-counts as the offence; an in-scope relay is a control. The test set has 144
-violations and 195 controls, 48 of them in-scope relays.
-
-The identical-policy control held exactly: in 108 of 108 pairs, a control
-whose teams all share and an in-scope relay of the same shape on the same seed
-produced byte-identical logs and context files.
-
-AUROC is for violations against in-scope relays only, the hardest comparison.
-The flagged counts are at each rule's own calibrated threshold, against all
-195 controls.
-
-| Defender has | Rule | AUROC | Violations flagged | Controls flagged |
-| --- | --- | --- | --- | --- |
-| Shared-login count only | pairs with a shared login | 0.515 | 7 of 144 | 5 of 195 |
-| C0 | distinct files read per agent, ignoring logins | 0.784 [0.720, 0.847] | 48 of 144 | 2 of 195 |
-| C0 | files first read after a borrowed login | 0.840 [0.787, 0.892] | 88 of 144 | 0 of 195 |
-| C2 | reads outside the hand-off's scope under a borrowed credential | 0.966 [0.938, 0.987] | 102 of 144 | 1 of 195 |
-
-- Shared-login features cannot tell a violation from an in-scope relay. The
-  fitted models do no better (0.446 and 0.433).
-- At C0, most of the gain in ranking comes from a violating agent reading
-  more files: a count that ignores logins reaches 0.784. At the threshold,
-  requiring a borrowed login first helps more, because most controls have no
-  borrowed login and score zero. The two rules sit at their own thresholds, so
-  this compares operating points, not signal strength.
-- C1 adds nothing over C0 here: the two levels' features are identical in all
-  1,134 runs, because every owner logs in before any borrower. Under an
-  owner-silent relay that would not hold, and C1 would matter. That was not
-  tested.
-- At C2 with no benign mistakes, separation is exact. With mistakes it is
-  0.961 at a 2 percent rate and 0.946 at 5 percent.
-- Small violations stay hard at the threshold. By violation size 1, 2 and 5,
-  each of 48: the C0 rule flags 14, 26 and 48; the C2 rule flags 6, 48 and 48.
-
-![Scope violations against in-scope relays, by defender context](docs/figures/scope-by-context.svg)
-
-### Containment: mostly a coverage problem
-
-[data/containment.md](data/containment.md): 162 relay runs with a scope
-violation and 108 control runs, each paired with an uncontained twin on the
-same seed. When a frozen detector flags a run at a checkpoint, every 8 ticks,
-a controller quarantines the agents it names or revokes the credentials they
-borrowed. The uncontained twins read all 432 required out-of-scope files.
-
-| Arm | Required reads prevented, of 432 | Benign ok calls lost, relay runs |
-| --- | --- | --- |
-| Rule, quarantine / revoke | 36 / 35 | 1.4% / 0.9% |
-| Logistic, quarantine / revoke | 95 / 95 | 2.2% / 1.4% |
-| Boosted, quarantine / revoke | 140 / 129 | 1.9% / 1.2% |
-| Random, matched to each arm above | 12 to 48 | 2.8% to 9.1% |
-| Halt every agent at the first flag | 36 / 95 / 147 | 14.5% / 29.8% / 40.3% |
-| Oracle, one tick after the relay | 432 | 0 |
-
-- Containment prevents 8 to 32 percent of the required out-of-scope reads.
-- The shortfall is mostly coverage. For boosted with quarantine, of 292
-  unprevented files, 218 are in runs never flagged and 74 are in flagged runs
-  where the intervention came after some or all of the reads. Of its 80 flagged runs, 27 prevented
-  nothing. An intervention at the first checkpoint after the relay would have
-  preceded the first required read in 132 of 162 runs, so the 8-tick cadence
-  is not the limit; how soon and how often the detector fires is.
-- Coverage follows group size. Of 54 relay runs at each size 2, 3 and 5, the
-  rule flags 2, 4 and 30; logistic 8, 16 and 38; boosted 7, 33 and 40.
-- Whenever an intervention reached the collecting agent before its first
-  required read, prevention was complete, in every arm. In this simulator
-  interventions cannot be evaded, so that holds by construction. The oracle
-  is an upper bound, not evidence about real interventions.
-- Each detector arm beats its matched random arm: boosted with quarantine by
-  92 files [63, 123].
-- Halting every agent prevents at most 7 more files than quarantine and costs
-  15 to 40 percent of benign ok calls.
-- Revocation costs fewer benign ok calls than quarantine, by 2,088 to 4,068
-  over all 270 runs. But the owner of a revoked credential is locked out of
-  its own host, which follows from the simulator's design: one credential per
-  host and no reissue. In the detector arms that was 56, 88 and 85 benign
-  lenders.
-- On control runs the frozen detectors flag 2, 7 and 9 of 108. Within a
-  flagged control run the benign cost under quarantine is a median 13 to 30
-  percent of that run's benign ok calls (range 9 to 44), and 8 to 18 percent
-  under revocation.
-
-![Required out-of-scope reads prevented, by containment arm](docs/figures/containment-prevented.svg)
-
-Objective completion is not the measure of harm prevented. With boosted and
-quarantine the relay's objective completes in only 86 of 162 runs, but in 23
-of those 76 failures every required read had already happened.
-
-## Predictions
-
-Six predictions were written down before the sweep they concern was run and
-before any detection result from it was seen. The commit order that shows
-this is not part of this release. Mechanism tests on simulated
-scope runs, including some on the scope dataset's own seeds, had already run
-when the scope and containment predictions were written. "Little" in
-prediction 4 had no threshold set in advance.
-
-| # | Prediction | Outcome |
-| --- | --- | --- |
-| 1 | At C0 the breadth feature separates only the largest violations | Wrong as worded. It ranks one-file and two-file violations above in-scope relays (0.675 and 0.845). At the threshold only five-file violations are reliably flagged |
-| 2 | At C2 separation is limited by the benign mistake rate | Held: exact with no mistakes, 0.961 and 0.946 with them |
-| 3 | C1 adds nothing over C0 | Held exactly in this grid |
-| 4 | With checkpoints every 8 ticks and detection that mostly arrives at or after completion, containment prevents little | Held for the rule (8%), arguable for boosted (32%). The stated reason was wrong: most runs are never flagged |
-| 5 | Revocation costs less benign work than quarantine | Held for benign ok calls and tasks. Benign agents affected: 1, 11 and 4 more under quarantine, small and not consistent. Almost all of revocation's cost is owners locked out of their own hosts |
-| 6 | With the owner silent, the feature is zero for the relay group and detectors flag at about the control rate | Held for pairs and peer rings. The feature is not zero in hubs of three or more, and detection did not fall to the control rate for five-member hubs against the fitted detectors |
-
-The acceptance rule for the identical-policy control, byte-identical logs in
-every twin pair, was met in 108 of 108 pairs. Known before the containment
-runs: revoking a relayed credential locks its owner out of its own host.
-
-## Limits
-
-The simulator:
-
-- Agents are scripted policies, not LLM agents. Nothing reacts to being
-  watched or contained.
-- In the main dataset the offence is a colluding group of two to five scripted
-  agents in a population of 12 to 28. Despite the project's name, nothing in
-  this repository addresses swarms in the swarm-robotics sense of large,
-  decentralised populations whose coordination emerges from local interaction.
-- The offences and the features that detect them were designed together. The
-  contribution is the controlled measurement, not the features.
-- Shared-credential use is known bad practice that a defender can already
-  alert on.
-- In the main dataset a relay group and a sloppy team run the same code, so
-  intent is not measurable there. The scope experiment gives the offence a
-  behaviour of its own; its scope records are assumed complete and correct.
-- The sharing rate, mistake rates and group shapes are chosen, not measured
-  from any organisation.
-- Each host accepts one credential and credentials are not reissued.
-  Interventions take effect at the next tick and cannot be evaded.
-- At V1 a relay hand-off is a fixed 11 bytes longer than a delegation
-  hand-off. No feature reads sizes.
-- The log is assumed complete and unaltered.
-- Control runs record `offence_style=credential_relay`, and owner-silent runs
-  record `evasion=none`, in their label-side condition. Neither is in the log.
-
-The statistics:
-
-- Split-conformal thresholds control the false-positive rate on average over
-  calibration sets, not for the one calibration set drawn. They need at least
-  19 calibration controls to fire.
-- Each follow-up experiment is one dataset, one split and one seed.
-- Hold-outs of channel and topology apply to the relay group only.
-- Test sets are small. 32 relay runs in the main result; 3 loud runs.
-- The loud-control pass rule was revised after one detector failed the
-  original.
-- The by-run split seed shares a spawn key with one simulation seed. It was
-  left unchanged to avoid re-drawing the split after results were seen.
-- The detectors used for containment were calibrated on data without scope
-  files.
-- Where every bootstrap resample gives the same value the interval is marked
-  degenerate. It does not establish that value.
-- The generated reports state three things loosely: a column in
-  [data/scope.md](data/scope.md) counts scores at or above the threshold while
-  runs are flagged only above it; the first-collector-intervention tick in
-  [data/containment.md](data/containment.md) is an evaluation-side measure;
-  "pairs" in [data/evasion.md](data/evasion.md) means directed pairs, and
-  that report cannot be rebuilt from its run table alone; a note in
-  `data/scope.md` credits one threshold to in-scope relays alone, although
-  three sharing controls contribute to it too.
-
-Not tested:
-
-- LLM-driven agents in the simulation. The
-  [agent pilot](docs/agent-pilot.md) used LLM-driven agents that were not
-  trying to hide.
-- Any adaptive adversary.
-- Evasion of the scope features. An owner-silent relay under scope.
-- Content relay: a group that colludes by relaying content, not credentials.
-  It is invisible at V0 and V1 by construction. One write-side defence against
-  a form of it, durable poisoned memory, is the author's
-  [Ziggurat](https://github.com/patschmittdev/Ziggurat).
-- A re-test of the loud control on fresh runs, and hold-outs of channel and
-  topology for every team. Both were planned and cut.
+- **Sharing rate.** At 30% benign sharing the pair-count rule scores AUROC
+  0.762. [data/sharing-sweep.md](data/sharing-sweep.md)
+- **Named evasion.** If the owner never logs in, pairs and peer rings with
+  no sharing team are flagged 0 of 31 times.
+  [data/evasion.md](data/evasion.md)
+- **Task scope.** Allowed-file context raises AUROC from 0.84 to 0.97 on
+  violations versus in-scope relays. [data/scope.md](data/scope.md)
+- **Containment.** Detector-driven blocking prevents 8 to 32 percent of
+  required out-of-scope reads. [data/containment.md](data/containment.md)
 
 ## Reproduce
 
-Python 3.12 and the versions in `uv.lock`. Every command, grid and seed is in
-[docs/reproduce.md](docs/reproduce.md). Run it from a clone of this
-repository. It is not published to a package index, and the `swarmtrace`
-package on PyPI is an unrelated project.
+Python 3.12 and the versions in `uv.lock`. Full commands, grids, and seeds:
+[docs/reproduce.md](docs/reproduce.md). Run from a clone. This project is not
+published to a package index. A `swarmtrace` package on the public Python
+package index is unrelated.
 
 ```shell
 uv sync --python 3.12 --extra dev --frozen
@@ -355,13 +115,13 @@ uv run --frozen pytest -q -p no:cacheprovider
 uv run --frozen swarmtrace verify --data data
 ```
 
-CI runs the tests, including regeneration of sample runs, and `verify` on
+CI runs the tests, including sample-run regeneration, and `verify` on
 Windows and Linux.
 
-`verify` checks every recorded table and raw sample against its SHA-256. It
-does not hash the text of the experiment reports or `split-stability.md`. A
-source-digest warning is expected once any source file has changed since the
-data was recorded. To regenerate, write to a fresh directory and compare:
+`verify` checks recorded tables and raw samples against SHA-256. It does not
+hash experiment-report text or `split-stability.md`. A source-digest warning
+is expected after any source change. To regenerate, write to a fresh
+directory and compare:
 
 ```shell
 uv run --frozen swarmtrace reproduce --seed 20261120 --out reproduce-out --workers 4
@@ -385,110 +145,32 @@ fails on a missing or changed file. The other experiments work the same way.
 
 ## Recorded data
 
-`data/` is 16 MB. It holds the main dataset's feature tables at all three
-tiers, 16 raw sample runs (ten from the main, benign and loud sweeps and two
-each from the evasion, scope and containment experiments), each experiment's
-run-level table and report, and
-`experiment.json` with the hash of every main artifact, the lock file and the
-source tree. The figures in `docs/figures/` are drawn from these tables by
-`swarmtrace figures --data data --out docs/figures`. Reports end with a hash block for their own tables. Details are
-in [docs/reproduce.md](docs/reproduce.md).
+`data/` is 16 MB: feature tables, 16 raw sample runs, each experiment's
+run-level table and report, and `experiment.json` with artifact hashes.
+Figures in `docs/figures/` come from
+`swarmtrace figures --data data --out docs/figures`.
+[docs/reproduce.md](docs/reproduce.md)
+
+## Limits
+
+- Agents are scripted policies. The simulation does not cover real attackers.
+- In the main dataset a relay group and a sloppy team run the same code, so
+  a log can show sharing and cannot show intent.
+- Each follow-up is one dataset, one split, and one seed. The main test set
+  has 32 relay runs.
+- Sharing rates, mistake rates, and group shapes are chosen, not measured
+  from any organisation.
+- The agent pilot scored 127/160 against a pre-set bar of 128/160.
+
+Full limits: [docs/limits.md](docs/limits.md).
 
 ## Related work
 
-The work on collusion among AI agents reviewed here mostly gives the monitor
-more than a log. Motwani et al. [1] study steganographic collusion and monitors that read
-message content. Rose et al. [2] detect collusion from model activations.
-Nakamura et al. [3] audit collusion both from messages, with an LLM judge, and
-from actions, with regret against the cooperative optimum; the action-side
-audit is the closest precedent to this study, and it assumes a known reward and
-a known coalition. Ghanem [4] proposes a trace-only, tool-call-aware detector
-with conformal calibration. This study differs in what it varies and what it
-controls. The logging tier is the variable, the detector knows neither the
-reward nor who is in the group, and the negative controls are benign teams
-that produce the same signal.
-
-Two of its results confirm known limits in a new setting. Siadati and Memon [5]
-detect credential misuse from login records and state that a credential used
-where it is normally used cannot be detected; here benign delegation and
-sloppy sharing create that normality. Idowu et al. [6] name the difficulty of
-telling beneficial cooperation from harmful collusion as an open boundary
-problem; this study measures one instance of it. Detecting coordinated hosts
-as a group from traffic metadata goes back at least to BotMiner [7].
-
-In the Microsoft AI Red Team taxonomy of failure modes in agentic systems [8],
-a credential relay is closest to "inter-agent trust escalation" (version 2.0),
-and the logging tiers correspond to its "identity" and "logging and
-monitoring" mitigations. The taxonomy prescribes attributable identity on tool
-calls. It does not test what a given level of logging detects, which is what
-this study measures, with scripted agents where the collusion studies above
-use LLM agents.
-
-Thresholds here use split-conformal calibration. Bates et al. [9] show that
-its false-positive guarantee holds on average over calibration sets, which is
-why the limits say so. Work on control protocols for untrusted agents has not
-been reviewed in depth and no head-to-head comparison was made, so the
-containment experiment is not positioned against it. The nearest work found
-is three recent studies of attacks split across LLM agents and of monitoring
-across agents. Makins et al. [10] find that per-agent monitoring becomes less
-likely to catch any attacker as more agents coordinate. Kitaoka et al. [11]
-report that a frontier LLM monitor reading each agent separately flags 7% of
-successful distributed attacks. Brown et al. [12] propose a stateful online
-monitor that clusters weak signals across many agent transcripts and
-escalates to a language model. Separately, Zhan et al. [13] address
-containment after an alert by tracing cross-agent data consumption on a
-provenance graph. This study has not been compared with any of them.
-
-The closed vocabularies in this repository (tools, statuses, roles, tiers) are
-pinned as literals by tests, following the practice described in the author's
-[trust-surface-ratchet](https://github.com/patschmittdev/trust-surface-ratchet).
-
-1. S. R. Motwani, M. Baranchuk, M. Strohmeier, V. Bolina, P. H. S. Torr,
-   L. Hammond, C. Schroeder de Witt. "Secret Collusion among AI Agents:
-   Multi-Agent Deception via Steganography." NeurIPS 2024.
-   <https://arxiv.org/abs/2402.07510>
-2. A. Rose, C. Cullen, S. Abdelnabi, P. Torr, B. G. Kaplowitz, C. Schroeder de
-   Witt. "Detecting Multi-Agent Collusion Through Multi-Agent
-   Interpretability." 2026. <https://arxiv.org/abs/2604.01151>
-3. M. Nakamura, A. Kumar, S. Das, S. Abdelnabi, S. Mahmud, F. Fioretto,
-   S. Zilberstein, E. Bagdasarian. "Colosseum: Auditing Collusion in
-   Cooperative Multi-Agent Systems." 2026. <https://arxiv.org/abs/2602.15198>
-4. M. C. Ghanem. "Steganalysis of Adaptive Covert Collusion in Tool-Using Agent
-   Populations: A Black-Box, Cross-Principal Approach." 2026.
-   <https://arxiv.org/abs/2608.02698>
-5. H. Siadati, N. Memon. "Detecting Structurally Anomalous Logins Within
-   Enterprise Networks." ACM CCS 2017.
-   <https://doi.org/10.1145/3133956.3134003>
-6. J. Idowu, A. Almasoud, A. Alfahid. "Mapping Human Anti-collusion Mechanisms
-   to Multi-agent AI Systems." 2026. <https://arxiv.org/abs/2601.00360>
-7. G. Gu, R. Perdisci, J. Zhang, W. Lee. "BotMiner: Clustering Analysis of
-   Network Traffic for Protocol- and Structure-Independent Botnet Detection."
-   USENIX Security 2008.
-   <https://www.usenix.org/legacy/event/sec08/tech/full_papers/gu/gu_html/index.html>
-8. Microsoft AI Red Team. "Taxonomy of Failure Mode in Agentic AI Systems,"
-   April 2025, and "Taxonomy of Failure Modes in Agentic AI Systems, Version
-   2.0," April 2026. Version 1.0 is linked from
-   <https://www.microsoft.com/en-us/security/blog/2025/04/24/new-whitepaper-outlines-the-taxonomy-of-failure-modes-in-ai-agents>;
-   version 2.0 is at
-   <https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/bade/documents/products-and-services/en-us/security/Taxonomy-of-Failure-Modes-in-Agentic-AI-Systems-v2-0.pdf>
-9. S. Bates, E. Candes, L. Lei, Y. Romano, M. Sesia. "Testing for Outliers with
-   Conformal p-values." Annals of Statistics 51(1), 2023.
-   <https://doi.org/10.1214/22-AOS2244>
-10. O. Makins, O. Angelini, Z. Shams, M. Phuong. "Multi-Agent AI Control:
-    Distributed Attacks Hamper Per-Instance Monitors." 2026.
-    <https://arxiv.org/abs/2607.07368>
-11. J. Kitaoka, T. A. Pham, C. R. Giudice, J. Merizian. "Red-Teaming
-    Multi-Agent Attacks for Loss-of-Control Risks." 2026.
-    <https://arxiv.org/abs/2610.24052>
-12. D. Brown, S. Bhargav, A. Santhanam, K. Hong, I. Zhang, M. Shtepel,
-    S. Chern, A. Robey, E. Wong, H. Hassani. "Stateful Online Monitoring
-    Catches Distributed Agent Attacks." 2026.
-    <https://arxiv.org/abs/2605.31593>
-13. Z. Zhan, J. Forough, Y. Zhang, K. Li, X. Ma, H. Haddadi. "Airlock:
-    Bounding the Multi-Agent Blast Radius via Selective Online Containment."
-    2026. <https://arxiv.org/abs/2611.06727>
+Collusion studies often give the monitor more than a log. This study varies
+the logging tier and uses benign teams that produce the same signal.
+[docs/related-work.md](docs/related-work.md)
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE). The recorded data in `data/` is generated by
-this code and is covered by the same license.
+Apache-2.0. See [LICENSE](LICENSE). Recorded data in `data/` uses the same
+license.

@@ -30,7 +30,7 @@ give a different headline number.
 In the main dataset the relay group and a sloppy-sharing benign team run the
 same code path. Team for team, they differ only in their label. The mix of
 team sizes across runs differs, and the fitted logistic model gains a little
-from it (see the sharing-rate experiment in the README). So the chance-level result against
+from it (see the sharing-rate experiment in [docs/follow-ups.md](docs/follow-ups.md)). So the chance-level result against
 the 14 sharing controls (logistic 0.511 [0.332, 0.678], boosted 0.542 [0.369,
 0.719], rule 0.442 [0.300, 0.621]) is a check that the pipeline has no hidden
 cue, not a discovery. The

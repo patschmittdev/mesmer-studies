@@ -1,6 +1,6 @@
 # Swarmtrace phase 3: scope and containment
 
-Status: built. Results are in the README; tables are in `data/scope.md` and
+Status: built. Results are in [follow-ups.md](follow-ups.md); tables are in `data/scope.md` and
 `data/containment.md`. This document extends `docs/design.md`, whose sections
 4 (contract, invariants) and 9 (offence definition) still bind.
 
