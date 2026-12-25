@@ -1,5 +1,12 @@
 # Reproducing the results
 
+For **Mesmer containment**, run `python containment/study-1/replay.py --check`
+from the repository root. The [study notes](../containment/study-1/README.md)
+describe the grouped data and the limits of the replay.
+
+The rest of this page covers **Swarm Detect**, including its separate
+simulation of blocking after an alert.
+
 The README gives the short version. This page has every command, the seeds,
 the grids and what each command writes. Commands are shown for PowerShell; on
 other shells use `uv run --frozen swarmtrace ...` in place of

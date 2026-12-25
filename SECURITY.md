@@ -1,5 +1,9 @@
 # Security Policy
 
+Mesmer's [containment replay](containment/study-1/README.md) reads grouped
+counts and computes tables offline. It has no model connection, session
+archives or live containment service. The commands below belong to Swarm Detect.
+
 Swarmtrace is a simulation and analysis codebase. The default branch is the
 supported version. The original study is offline and deterministic. The agent
 pilot added three things that are not:

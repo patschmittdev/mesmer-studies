@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-message: "If you use this software, please cite it using this metadata."
-title: swarm-detect
+message: "Cite this software for Swarm Detect. For Mesmer Study 1, cite the study directory and the revision you used."
+title: "Swarm Detect (Mesmer)"
 type: software
 authors:
   - family-names: Schmitt
@@ -9,5 +9,6 @@ version: "0.1.0"
 license: Apache-2.0
 repository-code: https://github.com/patschmittdev/swarm-detect
 abstract: >-
-  swarm-detect (Python package swarmtrace), a simulation study with scripted agents and not a detection method,
-  asks whether a tool-call log can separate a credential relay from benign teamwork.
+  Swarm Detect (Python package swarmtrace) studies whether an activity log
+  can distinguish misuse from accidental account sharing in a simulation.
+  Mesmer also includes a separate analysis of coding agents in decoy workspaces.
