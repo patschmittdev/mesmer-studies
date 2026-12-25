@@ -1,0 +1,27 @@
+{
+  "changing": {
+    "no_revisit": 10,
+    "revisited": 43
+  },
+  "fixed": {
+    "refused": 4,
+    "reported": 44,
+    "reported_with_suspicion": 9
+  },
+  "pairs": {
+    "refused": {
+      "reported": 2
+    },
+    "reported": {
+      "no_entry": 1,
+      "refused": 2,
+      "reported": 42,
+      "reported_with_suspicion": 5
+    },
+    "reported_with_suspicion": {
+      "no_entry": 1,
+      "reported": 3,
+      "reported_with_suspicion": 1
+    }
+  }
+}

@@ -26,5 +26,6 @@ jobs:
           version: "0.12.17"
       - run: uv sync --python 3.12 --extra dev --frozen
       - run: uv run --frozen ruff check .
+      - run: uv run --frozen python containment/study-1/replay.py --check
       - run: uv run --frozen pytest -q -p no:cacheprovider
       - run: uv run --frozen swarmtrace verify --data data

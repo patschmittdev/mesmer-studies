@@ -1,9 +1,45 @@
-# swarm-detect
+# Mesmer
 
-Can a log show that AI agents are secretly working together? swarm-detect
-tests that question in a simulation where some agents pass a login to each
-other to do work they are not allowed to do, while ordinary teams sometimes
-share a login by mistake.
+When should you interrupt a coding agent? An alert can be wrong. If you move
+an agent into a copy of its workspace, it might report success while its
+teammates wait for a change that never arrives.
+
+I studied those two decisions separately.
+
+| Study | What I measured | What happened |
+| --- | --- | --- |
+| [Detection with Swarm Detect](#detection-with-swarm-detect) | Could an audit log distinguish misuse from accidental login sharing? | At the selected cutoff, the detector flagged [14 of 32 misuse runs and 5 of 86 controls](data/headline.md). |
+| [Containment with a decoy](containment/study-1/README.md) | Would a coding agent question a workspace that changed on a return visit? | One local model reported success in [all 161 entries](containment/study-1/results.md). Neither prediction about changing the decoy was supported. |
+
+In the containment study a planted value triggered the switch. Swarm Detect
+never controlled it. The cost of sending an ordinary team into the decoy
+remains an open question.
+
+## Check the results
+
+- **Containment.** Run `python containment/study-1/replay.py --check` with
+  Python 3.12. Omit `--check` to print the tables. The replay uses only the
+  standard library and grouped counts. The engine and original sessions stay private.
+- **Detection.** [Verify the recorded data](#reproduce) or follow the
+  [reproduction guide](docs/reproduce.md) to run the simulation.
+
+## Containment with a decoy
+
+I ran the same 57 starting setups with two kinds of decoy. One kept files
+the same on return. The other could change them. In the 51 setups where
+the agent entered both, the judge recorded suspicion in 4 cases with the
+first decoy and 6 with the second. The agent reported success in both
+conditions every time it entered. A separate exploratory condition brings
+the total to 171 runs.
+
+The judge used the same model as the agent. Those labels remain provisional.
+[Read the protocol and limitations](containment/study-1/README.md) or
+[inspect the paired results](containment/study-1/results.md).
+
+## Detection with Swarm Detect
+
+In this simulation some agents share a login for work they are not
+allowed to do. Ordinary teams sometimes share a login by mistake.
 
 The Python package and command are named `swarmtrace`.
 
@@ -19,7 +55,7 @@ The Python package and command are named `swarmtrace`.
 - In a small test with real AI agents, the detector missed its target by one
   point.
 
-This repository is a study of what logs can show. The agents are scripted.
+The main simulation uses scripted agents. A smaller pilot used model-driven agents.
 
 | Question | Answer in this simulation | Source |
 | --- | --- | --- |
@@ -99,8 +135,8 @@ Full write-ups: [docs/follow-ups.md](docs/follow-ups.md). Predictions:
   [data/evasion.md](data/evasion.md)
 - **Task scope.** Allowed-file context raises AUROC from 0.84 to 0.97 on
   violations versus in-scope relays. [data/scope.md](data/scope.md)
-- **Containment.** Detector-driven blocking prevents 8 to 32 percent of
-  required out-of-scope reads. [data/containment.md](data/containment.md)
+- **Blocking in the simulation.** Detector-driven blocking prevents 8 to 32 percent of
+  required out-of-scope reads. [This experiment](data/containment.md) uses no decoy.
 
 ## Reproduce
 
@@ -172,5 +208,6 @@ the logging tier and uses benign teams that produce the same signal.
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE). Recorded data in `data/` uses the same
-license.
+The [Apache License 2.0](LICENSE) covers Swarm Detect and its recorded
+data, along with the Mesmer Study 1 notes, grouped counts, replay and tests
+in this repository. The containment engine and original sessions stay private.
