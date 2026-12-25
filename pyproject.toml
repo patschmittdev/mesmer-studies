@@ -13,8 +13,8 @@ authors = [{name = "Patrick Schmitt"}]
 dependencies = ["numpy", "pandas", "scikit-learn"]
 
 [project.urls]
-Repository = "https://github.com/patschmittdev/swarm-detect"
-Issues = "https://github.com/patschmittdev/swarm-detect/issues"
+Repository = "https://github.com/patschmittdev/mesmer-studies"
+Issues = "https://github.com/patschmittdev/mesmer-studies/issues"
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff", "jsonschema"]

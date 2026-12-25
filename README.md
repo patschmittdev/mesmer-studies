@@ -208,4 +208,6 @@ the logging tier and uses benign teams that produce the same signal.
 
 ## License
 
-Swarm Detect and its recorded data in `data/` use [Apache-2.0](LICENSE).
+The [Apache License 2.0](LICENSE) covers Swarm Detect and its recorded
+data, along with the Mesmer Study 1 notes, grouped counts, replay and tests
+in this repository. The containment engine and original sessions stay private.

@@ -105,3 +105,8 @@ or performance on another model.
 The private research record retains the engine, session logs and grading
 material. To cite this analysis, use Patrick Schmitt, *Mesmer Study 1*
 (2026), the `containment/study-1/` directory and the Git revision you used.
+
+## License
+
+The study notes, grouped counts, replay and results in this directory use
+the [Apache License 2.0](../../LICENSE).

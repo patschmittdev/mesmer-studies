@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
 """Recompute the published Mesmer Study 1 tables from grouped counts (stdlib only)."""
 
 import argparse

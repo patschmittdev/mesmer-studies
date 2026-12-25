@@ -1,13 +1,13 @@
 cff-version: 1.2.0
-message: "Cite this software for Swarm Detect. For Mesmer Study 1, cite the study directory and the revision you used."
-title: "Swarm Detect (Mesmer)"
+message: "Cite Mesmer studies and include the study directory and the Git revision you used."
+title: "Mesmer studies"
 type: software
 authors:
   - family-names: Schmitt
     given-names: Patrick
 version: "0.1.0"
 license: Apache-2.0
-repository-code: https://github.com/patschmittdev/swarm-detect
+repository-code: https://github.com/patschmittdev/mesmer-studies
 abstract: >-
   Swarm Detect (Python package swarmtrace) studies whether an activity log
   can distinguish misuse from accidental account sharing in a simulation.
