@@ -23,8 +23,9 @@ def test_portable_replay(tmp_path):
     for name in files:
         shutil.copyfile(STUDY / name, bundle / name)
     command = [sys.executable, "-ISB", str(bundle / "replay.py")]
-    printed = subprocess.check_output(command, cwd=tmp_path, text=True)
-    assert printed == (bundle / "results.md").read_text(encoding="utf-8")
+    output = subprocess.check_output(command, cwd=tmp_path)
+    assert output == (bundle / "results.md").read_bytes()
+    printed = output.decode("utf-8")
     assert "| Same | 57 | 2 | 0 | 55 | 5 | 55 |" in printed
     assert "| Changing | 57 | 2 | 2 | 53 | 6 | 53 |" in printed
     assert "| Fixed | 57 | 4 | 0 | 53 | 9 | 53 |" in printed
