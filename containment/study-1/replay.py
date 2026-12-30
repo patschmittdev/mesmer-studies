@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 import math
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -146,7 +147,7 @@ def main():
         check(BASE, rendered)
         print("Study 1 results and file hashes match.")
     else:
-        print(rendered, end="")
+        sys.stdout.buffer.write(rendered.encode("utf-8"))
 
 
 if __name__ == "__main__":

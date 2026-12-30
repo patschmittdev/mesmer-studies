@@ -63,8 +63,9 @@ python containment/study-1/replay.py
 python containment/study-1/replay.py --check
 ```
 
-The first prints Markdown. The second compares it with [results.md](results.md)
-and verifies [SHA256SUMS](SHA256SUMS). Both run offline with the standard
+The first writes the same UTF-8 bytes as [results.md](results.md) to standard
+output, with LF line endings even on Windows. The second compares the replay
+with that file and verifies [SHA256SUMS](SHA256SUMS). Both run offline with the standard
 library. No model, container or package installation is needed.
 
 [The input](counts.json) contains only integer frequencies.
