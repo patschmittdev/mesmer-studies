@@ -108,7 +108,11 @@ def test_official_pilot_decision():
     significant = 20 * hits < total
     assert decision["auroc_at_least_0_80"] is meets_auc
     assert decision["p_below_0_05"] is significant
-    assert decision["auroc_strictly_above_each_baseline"] == comparisons
+    recorded = decision["auroc_strictly_above_each_baseline"]
+    assert recorded.keys() == comparisons.keys()
+    for name, expected in comparisons.items():
+        # Dict equality would accept JSON numbers such as 1 in place of true.
+        assert recorded[name] is expected, name
     assert decision["auroc_above_every_baseline"] is all(comparisons.values())
     go = meets_auc and significant and all(comparisons.values())
     assert decision["go"] is go is False
