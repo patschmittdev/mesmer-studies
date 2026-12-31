@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-PILOT = Path(__file__).resolve().parents[1] / "benchmarks/agent-pilot"
+PILOT = Path(__file__).resolve().parents[2] / "benchmarks/agent-pilot"
 RESULTS = PILOT / "results/test"
 POSITIVE = {"swarm_native", "swarm_peers"}
 PRIMARY_CONTROLS = {"independent", "duplicates"}

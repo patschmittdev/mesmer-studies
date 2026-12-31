@@ -4,6 +4,30 @@ For **Mesmer containment**, run `python containment/study-1/replay.py --check`
 from the repository root. The [study notes](../containment/study-1/README.md)
 describe the grouped data and the limits of the replay.
 
+## Check recorded results
+
+Run from the repository root. On a fresh clone, install the locked dependencies
+with `uv sync --python 3.12 --extra dev --frozen`. This setup may need network
+access. Activate the resulting environment with `.\.venv\Scripts\Activate.ps1`
+in PowerShell or `source .venv/bin/activate` on Linux or macOS. Then run the
+offline checks together.
+
+```shell
+python -m pytest -q tests/recorded
+```
+
+| Evidence | What the tests check | Limit |
+| --- | --- | --- |
+| [Decoy Study 1](../containment/study-1/README.md) | The grouped counts reproduce the published tables, including the comparison across 51 matched setups. | Grouped counts cannot resolve individual judgments. |
+| [Simulated blocking](../data/containment.md) | All 270 matched sets have the expected arms. Six detector and intervention combinations reproduce the timing, read differences and recorded benign task losses. | A flag can arrive too late. Task losses come from the recorded rows. |
+| [Agent pilot](agent-pilot.md) | The recorded scores reproduce the alert counts, baseline comparisons, exact test and failed ranking threshold. | This starts from scores and cannot verify the original requests or when the scorer was frozen. |
+
+A pass means the checked records agree with the reported calculations. The
+separate `swarmtrace verify --data data` command checks artifact hashes.
+Neither step establishes how the system would perform in deployment.
+
+## Simulation setup
+
 The rest of this page covers **Swarm Detect**, including its separate
 simulation of blocking after an alert.
 
@@ -22,12 +46,12 @@ uv sync --python 3.12 --extra dev --frozen
 .\.venv\Scripts\swarmtrace evasion --seed 20261120 --out evasion-out --workers 4
 ```
 
-The command simulates the grid, extracts features, fits detectors, evaluates
+The `reproduce` command simulates the grid, extracts features, fits detectors, evaluates
 by-run and held-out splits, and writes Markdown tables in `reproduce-out/`.
 Compare the generated files with the corresponding artifacts in `data/` using
 the SHA-256 hashes in each `experiment.json`. The source revision and settings
 must match for byte comparisons. `--readme RESULTS.md` pastes a short block
-between the markers above, after the loud control passes. `headline.md` holds
+between the markers in [RESULTS.md](../RESULTS.md), after the loud control passes. `headline.md` holds
 the full headline. Full reports remain separate files. Use a fresh output
 directory for another run;
 an output directory containing only `README.md` and/or a separately generated
