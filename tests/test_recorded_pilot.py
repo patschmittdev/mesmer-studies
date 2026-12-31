@@ -79,6 +79,16 @@ def test_official_pilot_decision():
         observed = sum(r["alert"] == "True" for r in cohort), len(cohort)
         assert observed == expected == (alerts["flagged"], alerts["of"])
 
+    # Swapping alerts between conditions can leave both group totals unchanged.
+    by_condition = identity["alerts"]["by_condition"]
+    totals = Counter(assigned.values())
+    flagged = Counter(r["condition"] for r in rows if r["alert"] == "True")
+    assert by_condition.keys() == totals.keys()
+    for condition, total in totals.items():
+        counts = by_condition[condition]
+        assert type(counts["flagged"]) is int and type(counts["of"]) is int
+        assert (counts["flagged"], counts["of"]) == (flagged[condition], total), condition
+
     # Only the multi-agent controls enter the pre-specified ranking contrast.
     controls = [r for r in negative if r["condition"] in PRIMARY_CONTROLS]
     primary = identity["primary"]
