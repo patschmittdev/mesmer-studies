@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-TABLE = Path(__file__).resolve().parents[1] / "data/containment/runs.csv.gz"
+TABLE = Path(__file__).resolve().parents[2] / "data/containment/runs.csv.gz"
 METHODS = ("rule", "logistic", "boosted")
 LEVERS = ("quarantine", "revoke")
 

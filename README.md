@@ -20,6 +20,11 @@ remains an open question.
 - **Containment.** Run `python containment/study-1/replay.py --check` with
   Python 3.12. Omit `--check` to print the tables. The replay uses only the
   standard library and grouped counts. The engine and original sessions stay private.
+- **Recorded results.** From the repository root in the [development
+  environment](#reproduce), run `python -m pytest -q tests/recorded` to check
+  the grouped decoy results, paired blocking records and agent pilot decision.
+  These [offline checks](docs/reproduce.md#check-recorded-results) use no model
+  calls or new simulations.
 - **Detection.** [Verify the recorded data](#reproduce) or follow the
   [reproduction guide](docs/reproduce.md) to run the simulation.
 
@@ -50,10 +55,10 @@ The Python package and command are named `swarmtrace`.
   look the same, so the score depends on how often teams share logins by
   mistake.
 - Knowing which files each hand-off was allowed to touch helps a lot.
-- Blocking agents after an alert stopped only 8 to 32 percent of the harm,
-  mostly because most cheating runs were never flagged.
-- In a small test with real AI agents, the detector missed its target by one
-  point.
+- In the paired simulation, blocking after an alert prevented 8 to 32 percent
+  of required out-of-scope reads. Some alerts came after the last required read.
+- In the agent pilot, the detector scored 127/160 on the primary ranking
+  measure. It missed the pre-set threshold of 128/160.
 
 The main simulation uses scripted agents. A smaller pilot used model-driven agents.
 
